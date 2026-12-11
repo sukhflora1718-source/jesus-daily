@@ -1,0 +1,4 @@
+Original work available at http://www.freebiblesindia.in
+Hindi and Punjabi Bible, Free Bibles India. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Sources: https://github.com/FreeBiblesIndia/Hindi_Bible and https://github.com/FreeBiblesIndia/Punjabi_Bible
+Adaptation: USFM converted to JSON; verse text extracted, formatting, headings and notes omitted. Adapted Scripture data distributed under CC BY-SA 4.0. No endorsement implied.
