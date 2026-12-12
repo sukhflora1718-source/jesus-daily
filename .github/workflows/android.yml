@@ -1,48 +1,34 @@
 name: JESUS DAILY Android APK
-
 on:
   workflow_dispatch:
-
 jobs:
   build:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
-      - name: Setup Java
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      -  
 
-      -       - name: Check Android SLD
-        run: SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
-          test -n "$SDKMANAGER"
+      - name: Locate Android SDK
+        run: |
+          SDKMANAGER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -x "$SDKMANAGER"
           dirname "$SDKMANAGER" >> "$GITHUB_PATH"
           "$SDKMANAGER" --version
+
+      - name: Create Android app
+        run: |
           mkdir -p app/src/main/java/com/jesusdaily/app
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
+          cat > settings.gradle <<'GRADLE'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = 'JesusDaily'
           include ':app'
-          EOF
+          GRADLE
 
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3'
-          }
+          cat > app/build.gradle <<'GRADLE'
+          plugins { id 'com.android.application' version '8.7.3' }
           android {
               namespace 'com.jesusdaily.app'
               compileSdk 35
@@ -54,18 +40,13 @@ jobs:
                   versionName '3.1'
               }
           }
-          EOF
+          GRADLE
 
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          cat > app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application
-                  android:label="JESUS DAILY"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:usesCleartextTraffic="false">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+              <application android:label="JESUS DAILY" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+                  <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -73,22 +54,18 @@ jobs:
                   </activity>
               </application>
           </manifest>
-          EOF
+          XML
 
-          cat > app/src/main/java/com/jesusdaily/app/MainActivity.java <<'EOF'
+          cat > app/src/main/java/com/jesusdaily/app/MainActivity.java <<'JAVA'
           package com.jesusdaily.app;
-
           import android.app.Activity;
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.webkit.WebChromeClient;
-
           public class MainActivity extends Activity {
               private WebView web;
-
-              @Override
-              public void onCreate(Bundle state) {
+              @Override public void onCreate(Bundle state) {
                   super.onCreate(state);
                   web = new WebView(this);
                   web.getSettings().setJavaScriptEnabled(true);
@@ -98,20 +75,13 @@ jobs:
                   setContentView(web);
                   web.loadUrl("https://sukhflora1718-source.github.io/jesus-daily/");
               }
-
-              @Override
-              public void onBackPressed() {
-                  if (web.canGoBack()) {
-                      web.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+              @Override public void onBackPressed() {
+                  if (web.canGoBack()) web.goBack(); else super.onBackPressed();
               }
           }
-          EOF
+          JAVA
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
@@ -121,8 +91,7 @@ jobs:
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk JESUS-DAILY.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: JESUS-DAILY-APK
           path: JESUS-DAILY.apk
