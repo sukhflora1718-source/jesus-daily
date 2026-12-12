@@ -15,12 +15,11 @@ jobs:
           java-version: '17'
       -  
 
-      -       - name: Check Android SDK
+      -       - name: Check Android SLD
         run: SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
           test -n "$SDKMANAGER"
           dirname "$SDKMANAGER" >> "$GITHUB_PATH"
-          "$SDKMANAGER" --versionname: Create Android app
-        run: |
+          "$SDKMANAGER" --version
           mkdir -p app/src/main/java/com/jesusdaily/app
           cat > settings.gradle <<'EOF'
           pluginManagement {
