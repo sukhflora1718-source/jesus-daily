@@ -13,10 +13,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check Android SDK
-        run: sdkmanager --version
+      -  
 
-      - name: Create Android app
+      -       - name: Check Android SDK
+        run: SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          dirname "$SDKMANAGER" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --versionname: Create Android app
         run: |
           mkdir -p app/src/main/java/com/jesusdaily/app
           cat > settings.gradle <<'EOF'
