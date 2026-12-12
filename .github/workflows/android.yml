@@ -1,32 +1,33 @@
 name: JESUS DAILY Android APK
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Locate Android SDK
         run: |
           SDKMANAGER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
           test -x "$SDKMANAGER"
           dirname "$SDKMANAGER" >> "$GITHUB_PATH"
           "$SDKMANAGER" --version
-
       - name: Create Android app
         run: |
-          mkdir -p app/src/main/java/com/jesusdaily/app
+          mkdir -p app/src/main/java/com/jesusdaily/app app/src/main/res/drawable
+          cp icon.png app/src/main/res/drawable/logo.png
           cat > settings.gradle <<'GRADLE'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = 'JesusDaily'
           include ':app'
           GRADLE
-
           cat > app/build.gradle <<'GRADLE'
           plugins { id 'com.android.application' version '8.7.3' }
           android {
@@ -35,17 +36,17 @@ jobs:
               defaultConfig {
                   applicationId 'com.jesusdaily.app'
                   minSdk 23
-                  targetSdk 35
-                  versionCode 1
-                  versionName '3.1'
+                  targetSdk 34
+                  versionCode 4
+                  versionName '4.0'
               }
           }
           GRADLE
-
           cat > app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="JESUS DAILY" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+              <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+              <application android:icon="@drawable/logo" android:label="JESUS DAILY" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
@@ -55,43 +56,68 @@ jobs:
               </application>
           </manifest>
           XML
-
           cat > app/src/main/java/com/jesusdaily/app/MainActivity.java <<'JAVA'
           package com.jesusdaily.app;
           import android.app.Activity;
           import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
+          import android.webkit.*;
+          import android.speech.tts.TextToSpeech;
+          import android.widget.Toast;
+          import android.net.Uri;
+          import java.util.Locale;
           public class MainActivity extends Activity {
               private WebView web;
+              private TextToSpeech tts;
+              private boolean ready;
+              private final String home="https://sukhflora1718-source.github.io/jesus-daily/";
               @Override public void onCreate(Bundle state) {
                   super.onCreate(state);
-                  web = new WebView(this);
+                  tts=new TextToSpeech(this,status->ready=status==TextToSpeech.SUCCESS);
+                  web=new WebView(this);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
-                  web.setWebViewClient(new WebViewClient());
+                  web.getSettings().setAllowFileAccess(false);
+                  web.getSettings().setAllowContentAccess(false);
+                  web.getSettings().setSupportMultipleWindows(false);
+                  web.setWebViewClient(new WebViewClient(){
+                      @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !home.equals(r.getUrl().toString());}
+                      @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return !home.equals(url);}
+                  });
+                  web.addJavascriptInterface(new Audio(),"JesusAudio");
                   web.setWebChromeClient(new WebChromeClient());
                   setContentView(web);
-                  web.loadUrl("https://sukhflora1718-source.github.io/jesus-daily/");
+                  web.loadUrl(home);
               }
-              @Override public void onBackPressed() {
-                  if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+              public class Audio {
+                  @JavascriptInterface public void stop(){runOnUiThread(()->{if(tts!=null)tts.stop();});}
+                  @JavascriptInterface public void speak(String text,String language){runOnUiThread(()->{
+                      if(!home.equals(web.getUrl()))return;
+                      if(!ready){Toast.makeText(MainActivity.this,"Speech engine not ready",Toast.LENGTH_LONG).show();return;}
+                      if(!language.equals("en-IN")&&!language.equals("hi-IN")&&!language.equals("pa-IN"))return;
+                      if(tts.setLanguage(Locale.forLanguageTag(language))<0){Toast.makeText(MainActivity.this,"Install a matching voice in Android text-to-speech settings",Toast.LENGTH_LONG).show();return;}
+                      tts.stop();tts.setSpeechRate(0.85f);
+                      int max=Math.min(3000,TextToSpeech.getMaxSpeechInputLength());
+                      for(int i=0;i<text.length()&&i<100000;){int end=Math.min(i+max,text.length());if(end<text.length()){int space=text.lastIndexOf(' ',end);if(space>i)end=space;}tts.speak(text.substring(i,end),TextToSpeech.QUEUE_ADD,null,"jd"+i);i=end;}
+                  });}
               }
+              @Override protected void onDestroy(){if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
+              @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
           }
           JAVA
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Build APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk JESUS-DAILY.apk
-
       - uses: actions/upload-artifact@v4
         with:
           name: JESUS-DAILY-APK
           path: JESUS-DAILY.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "android-v4-${{ github.run_id }}" JESUS-DAILY.apk --title "JESUS DAILY v4.0 test" --notes "Android test APK" --prerelease
